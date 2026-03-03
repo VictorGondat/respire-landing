@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Respire — Respirez mieux. Un clic. Pas de distractions.</title>
+  <meta name="description" content="Respire est une app macOS minimaliste dans la barre de menus pour vous guider dans vos exercices de respiration. Gratuit, sans compte, sans publicité.">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Respire — Respirez mieux. Un clic. Pas de distractions.">
+  <meta property="og:description" content="App macOS menu bar pour la respiration guidée. Trois modes : Calme, 4-7-8, Énergie.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://respire.victorr.fr">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Favicon inline SVG -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2300C7AD' opacity='0.9'/><circle cx='16' cy='16' r='8' fill='%23080808' opacity='0.5'/></svg>">
+
+  <style>
+    /* ─── Variables ──────────────────────────────────────── */
+    :root {
+      --bg:          #080808;
+      --text-primary:   rgba(255, 255, 255, 0.92);
+      --text-secondary: rgba(255, 255, 255, 0.45);
+      --color-calm:     rgb(0, 199, 173);
+      --color-478:      rgb(122, 102, 237);
+      --color-energy:   rgb(255, 153, 51);
+      --font: -apple-system, "SF Pro Display", BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      --radius-card: 20px;
+      --glass-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.08);
+    }
+
+    /* ─── Reset ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Canvas de fond animé ───────────────────────────── */
+    .bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.12;
+      will-change: transform;
+    }
+
+    .blob-1 {
+      width: 600px;
+      height: 600px;
+      background: var(--color-calm);
+      top: -100px;
+      left: -100px;
+      animation: blob-drift-1 20s ease-in-out infinite;
+    }
+
+    .blob-2 {
+      width: 500px;
+      height: 500px;
+      background: var(--color-478);
+      bottom: 100px;
+      right: -80px;
+      animation: blob-drift-2 25s ease-in-out infinite;
+    }
+
+    .blob-3 {
+      width: 400px;
+      height: 400px;
+      background: var(--color-energy);
+      top: 50%;
+      left: 60%;
+      animation: blob-drift-3 18s ease-in-out infinite;
+      opacity: 0.07;
+    }
+
+    @keyframes blob-drift-1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33%       { transform: translate(60px, 80px) scale(1.1); }
+      66%       { transform: translate(-40px, 40px) scale(0.95); }
+    }
+
+    @keyframes blob-drift-2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33%       { transform: translate(-70px, -50px) scale(1.05); }
+      66%       { transform: translate(50px, 60px) scale(0.92); }
+    }
+
+    @keyframes blob-drift-3 {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50%       { transform: translate(-50%, -50%) scale(1.15); }
+    }
+
+    /* ─── Layout ─────────────────────────────────────────── */
+    .page {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* ─── Hero ───────────────────────────────────────────── */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 100px 24px 80px;
+      width: 100%;
+      max-width: 700px;
+      gap: 0;
+    }
+
+    /* ─── Orbe animé ─────────────────────────────────────── */
+    .orb-wrapper {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 40px;
+    }
+
+    .orb-glow {
+      position: absolute;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--color-calm) 0%, transparent 70%);
+      opacity: 0.3;
+      animation: orb-breathe 10s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    .orb {
+      position: relative;
+      z-index: 1;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%,
+        rgba(255, 255, 255, 0.4) 0%,
+        var(--color-calm) 40%,
+        rgba(0, 120, 105, 0.8) 100%
+      );
+      box-shadow:
+        0 0 40px rgba(0, 199, 173, 0.5),
+        0 0 80px rgba(0, 199, 173, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      animation: orb-breathe 10s ease-in-out infinite;
+      will-change: transform, box-shadow;
+    }
+
+    /* Cycle Calme : 5s inhale → 5s exhale sur 10s */
+    @keyframes orb-breathe {
+      0%   {
+        transform: scale(0.55);
+        box-shadow: 0 0 20px rgba(0, 199, 173, 0.3), 0 0 40px rgba(0, 199, 173, 0.1);
+        opacity: 0.7;
+      }
+      50%  {
+        transform: scale(1.0);
+        box-shadow: 0 0 60px rgba(0, 199, 173, 0.6), 0 0 120px rgba(0, 199, 173, 0.25);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0.55);
+        box-shadow: 0 0 20px rgba(0, 199, 173, 0.3), 0 0 40px rgba(0, 199, 173, 0.1);
+        opacity: 0.7;
+      }
+    }
+
+    /* Label respiration sous l'orbe */
+    .orb-label {
+      position: absolute;
+      bottom: -28px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      animation: orb-label-breathe 10s ease-in-out infinite;
+    }
+
+    @keyframes orb-label-breathe {
+      0%   { opacity: 0.3; content: "Expirez"; }
+      10%  { opacity: 0.7; }
+      50%  { opacity: 0.8; }
+      60%  { opacity: 0.3; }
+      100% { opacity: 0.3; }
+    }
+
+    /* ─── Typographie hero ───────────────────────────────── */
+    .hero-eyebrow {
+      font-size: 13px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--color-calm);
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+
+    .hero-title {
+      font-size: clamp(48px, 8vw, 80px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.0;
+      margin-bottom: 20px;
+      background: linear-gradient(160deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.55) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-tagline {
+      font-size: clamp(16px, 2.5vw, 20px);
+      color: var(--text-secondary);
+      font-weight: 400;
+      line-height: 1.5;
+      max-width: 480px;
+      margin-bottom: 44px;
+    }
+
+    /* ─── CTA ─────────────────────────────────────────────── */
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--color-calm);
+      color: #080808;
+      font-family: var(--font);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      padding: 14px 28px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      box-shadow: 0 0 0 0 rgba(0, 199, 173, 0.4);
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0, 199, 173, 0.35);
+    }
+
+    .cta-btn:active {
+      transform: translateY(0);
+    }
+
+    .cta-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .cta-sub {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ─── Section modes ──────────────────────────────────── */
+    .modes-section {
+      width: 100%;
+      max-width: 920px;
+      padding: 0 24px 100px;
+    }
+
+    .modes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .mode-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-card);
+      padding: 28px 24px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .mode-card:hover .mode-dot {
+      transform: scale(1.15);
+    }
+
+    .mode-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mode-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: transform 0.25s ease;
+    }
+
+    .mode-dot--calm   { background: var(--color-calm); box-shadow: 0 0 10px rgba(0,199,173,0.5); }
+    .mode-dot--478    { background: var(--color-478);  box-shadow: 0 0 10px rgba(122,102,237,0.5); }
+    .mode-dot--energy { background: var(--color-energy); box-shadow: 0 0 10px rgba(255,153,51,0.5); }
+
+    .mode-card--calm:hover   { border-color: rgba(0, 199, 173, 0.25); }
+    .mode-card--478:hover    { border-color: rgba(122, 102, 237, 0.25); }
+    .mode-card--energy:hover { border-color: rgba(255, 153, 51, 0.25); }
+
+    .mode-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .mode-timing {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.5;
+    }
+
+    .mode-timing--calm   { color: var(--color-calm); }
+    .mode-timing--478    { color: var(--color-478); }
+    .mode-timing--energy { color: var(--color-energy); }
+
+    .mode-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* ─── Footer ─────────────────────────────────────────── */
+    footer {
+      width: 100%;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .footer-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .footer-sep {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      opacity: 0.4;
+    }
+
+    .footer-link {
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .footer-link:hover {
+      color: var(--text-primary);
+    }
+
+    /* ─── Responsive ──────────────────────────────────────── */
+    @media (max-width: 700px) {
+      .hero {
+        padding: 80px 20px 60px;
+      }
+
+      .modes-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modes-section {
+        padding: 0 20px 80px;
+      }
+
+      footer {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .hero-title {
+        font-size: 48px;
+      }
+
+      .orb-wrapper {
+        width: 140px;
+        height: 140px;
+      }
+
+      .orb-glow {
+        width: 140px;
+        height: 140px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas de fond avec blobs animés -->
+  <div class="bg-canvas" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="page">
+
+    <!-- ── Hero ─────────────────────────────────────────── -->
+    <section class="hero" aria-label="Présentation de Respire">
+
+      <!-- Orbe animé -->
+      <div class="orb-wrapper" aria-hidden="true">
+        <div class="orb-glow"></div>
+        <div class="orb"></div>
+        <span class="orb-label">Respirez</span>
+      </div>
+
+      <p class="hero-eyebrow">App macOS · Barre de menus</p>
+
+      <h1 class="hero-title">Respire</h1>
+
+      <p class="hero-tagline">
+        Respirez mieux. Un clic. Pas de distractions.
+      </p>
+
+      <a href="#download" class="cta-btn" id="download">
+        <!-- Icône téléchargement -->
+        <svg class="cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M9 12L4.5 7.5M9 12L13.5 7.5M9 12V2" stroke="#080808" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M2.25 13.5V14.25C2.25 15.075 2.925 15.75 3.75 15.75H14.25C15.075 15.75 15.75 15.075 15.75 14.25V13.5" stroke="#080808" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Télécharger — macOS 13+
+      </a>
+
+      <p class="cta-sub">Gratuit · Sans compte · Sans publicité</p>
+
+    </section>
+
+    <!-- ── Modes ──────────────────────────────────────────── -->
+    <section class="modes-section" aria-label="Les trois modes de respiration">
+      <div class="modes-grid">
+
+        <!-- Calme -->
+        <article class="mode-card mode-card--calm">
+          <div class="mode-header">
+            <div class="mode-dot mode-dot--calm" aria-hidden="true"></div>
+            <h2 class="mode-name">Calme</h2>
+          </div>
+          <p class="mode-timing mode-timing--calm">5 · 5</p>
+          <p class="mode-desc">
+            Inspiration et expiration en cycle égal. Idéal pour se recentrer en pleine journée.
+          </p>
+        </article>
+
+        <!-- 4-7-8 -->
+        <article class="mode-card mode-card--478">
+          <div class="mode-header">
+            <div class="mode-dot mode-dot--478" aria-hidden="true"></div>
+            <h2 class="mode-name">4-7-8</h2>
+          </div>
+          <p class="mode-timing mode-timing--478">4 · 7 · 8</p>
+          <p class="mode-desc">
+            Inspire 4s, retiens 7s, expire 8s. La technique de relaxation profonde du Dr Weil.
+          </p>
+        </article>
+
+        <!-- Énergie -->
+        <article class="mode-card mode-card--energy">
+          <div class="mode-header">
+            <div class="mode-dot mode-dot--energy" aria-hidden="true"></div>
+            <h2 class="mode-name">Énergie</h2>
+          </div>
+          <p class="mode-timing mode-timing--energy">2 · 1 · 2</p>
+          <p class="mode-desc">
+            Rythme rapide pour un regain d'énergie. Parfait avant une tâche qui demande du focus.
+          </p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ── Footer ────────────────────────────────────────── -->
+    <footer>
+      <span class="footer-text">macOS 13 Ventura ou plus récent</span>
+      <div class="footer-sep" aria-hidden="true"></div>
+      <span class="footer-text">Gratuit</span>
+      <div class="footer-sep" aria-hidden="true"></div>
+      <a href="https://github.com/victorr/respire" class="footer-link" target="_blank" rel="noopener noreferrer">
+        GitHub
+      </a>
+    </footer>
+
+  </div>
+
+  <script>
+    // Orbe label : alterne entre "Inspirez" et "Expirez" en sync avec l'animation 10s
+    (function () {
+      const label = document.querySelector('.orb-label');
+      if (!label) return;
+
+      const phases = [
+        { text: 'Inspirez', duration: 5000 },
+        { text: 'Expirez',  duration: 5000 },
+      ];
+
+      let idx = 0;
+
+      function tick() {
+        label.textContent = phases[idx].text;
+        label.style.opacity = '0';
+
+        // Fade in
+        requestAnimationFrame(() => {
+          label.style.transition = 'opacity 0.6s ease';
+          label.style.opacity = '0.55';
+        });
+
+        setTimeout(() => {
+          idx = (idx + 1) % phases.length;
+          tick();
+        }, phases[idx].duration);
+      }
+
+      tick();
+    })();
+  </script>
+
+</body>
+</html>
