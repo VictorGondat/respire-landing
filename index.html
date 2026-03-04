@@ -467,7 +467,7 @@
         Respirez mieux. Un clic. Pas de distractions.
       </p>
 
-      <a href="#download" class="cta-btn" id="download">
+      <a href="#" class="cta-btn" id="cta-download" aria-disabled="true">
         <!-- Icône téléchargement -->
         <svg class="cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M9 12L4.5 7.5M9 12L13.5 7.5M9 12V2" stroke="#080808" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -476,7 +476,7 @@
         Télécharger — macOS 13+
       </a>
 
-      <p class="cta-sub">Gratuit · Sans compte · Sans publicité</p>
+      <p class="cta-sub" id="cta-sub">Gratuit · Sans compte · Sans publicité</p>
 
     </section>
 
@@ -529,12 +529,32 @@
       <div class="footer-sep" aria-hidden="true"></div>
       <span class="footer-text">Gratuit</span>
       <div class="footer-sep" aria-hidden="true"></div>
-      <a href="https://github.com/victorr/respire" class="footer-link" target="_blank" rel="noopener noreferrer">
+      <a href="https://github.com/VictorGondat/respire" class="footer-link" target="_blank" rel="noopener noreferrer">
         GitHub
       </a>
     </footer>
 
   </div>
+
+  <script>
+    // Lien de téléchargement dynamique — fetch la dernière GitHub Release
+    (async function () {
+      const btn = document.getElementById('cta-download');
+      const sub = document.getElementById('cta-sub');
+      try {
+        const res = await fetch('https://api.github.com/repos/VictorGondat/respire/releases/latest');
+        if (!res.ok) return;
+        const release = await res.json();
+        const dmg = release.assets && release.assets.find(a => a.name.endsWith('.dmg'));
+        if (!dmg) return;
+        btn.href = dmg.browser_download_url;
+        btn.removeAttribute('aria-disabled');
+        if (sub) sub.textContent = 'Gratuit · Sans compte · Sans publicité · ' + release.tag_name;
+      } catch (e) {
+        // Fallback silencieux — bouton reste inactif si pas de release
+      }
+    })();
+  </script>
 
   <script>
     // Orbe label : alterne entre "Inspirez" et "Expirez" en sync avec l'animation 10s
