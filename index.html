@@ -146,12 +146,17 @@
 
     .lotus-glow {
       position: absolute;
-      inset: -30px;
+      inset: -110px;
       border-radius: 50%;
-      background: radial-gradient(circle, var(--color-calm) 0%, transparent 70%);
-      opacity: 0.22;
-      animation: lotus-breathe 10s ease-in-out infinite;
-      will-change: transform, opacity;
+      background: radial-gradient(circle, var(--color-calm) 0%, transparent 45%);
+      animation: glow-breathe 10s ease-in-out infinite;
+      will-change: opacity;
+    }
+
+    @keyframes glow-breathe {
+      0%   { opacity: 0.03; }
+      50%  { opacity: 0.08; }
+      100% { opacity: 0.03; }
     }
 
     .lotus-hero {
@@ -169,36 +174,72 @@
     /* Cycle Calme : 5s inhale → 5s exhale sur 10s */
     @keyframes lotus-breathe {
       0%   {
-        transform: scale(0.88);
-        opacity: 0.72;
+        transform: scale(0.72);
+        opacity: 0.65;
         filter:
-          drop-shadow(0 0 10px rgba(0, 199, 173, 0.30))
-          drop-shadow(0 0 28px rgba(0, 199, 173, 0.10));
+          drop-shadow(0 0 8px rgba(0, 199, 173, 0.20))
+          drop-shadow(0 0 20px rgba(0, 199, 173, 0.08));
       }
       50%  {
-        transform: scale(1.0);
+        transform: scale(1.08);
         opacity: 1;
         filter:
-          drop-shadow(0 0 24px rgba(0, 199, 173, 0.65))
-          drop-shadow(0 0 60px rgba(0, 199, 173, 0.25));
+          drop-shadow(0 0 28px rgba(0, 199, 173, 0.70))
+          drop-shadow(0 0 70px rgba(0, 199, 173, 0.30));
       }
       100% {
-        transform: scale(0.88);
-        opacity: 0.72;
+        transform: scale(0.72);
+        opacity: 0.65;
         filter:
-          drop-shadow(0 0 10px rgba(0, 199, 173, 0.30))
-          drop-shadow(0 0 28px rgba(0, 199, 173, 0.10));
+          drop-shadow(0 0 8px rgba(0, 199, 173, 0.20))
+          drop-shadow(0 0 20px rgba(0, 199, 173, 0.08));
       }
+    }
+
+    /* ─── Cercle timer ───────────────────────────────────── */
+    .progress-ring {
+      position: absolute;
+      inset: 0;
+      transform: rotate(90deg); /* départ en bas */
+    }
+
+    .progress-ring__track {
+      fill: none;
+      stroke: rgba(0, 199, 173, 0.12);
+      stroke-width: 2;
+    }
+
+    .progress-ring__fill {
+      fill: none;
+      stroke: var(--color-calm);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-dasharray: 597;
+      stroke-dashoffset: 597;
+      animation: ring-fill 10s linear infinite;
+    }
+
+    @keyframes ring-fill {
+      0%   {
+        stroke-dashoffset: 597;
+        animation-timing-function: ease-in-out; /* accélère puis ralentit en arrivant en haut */
+      }
+      50%  {
+        stroke-dashoffset: 298;
+        animation-timing-function: ease-in-out; /* repart doucement depuis le haut */
+      }
+      100% { stroke-dashoffset: 0; }
     }
 
     /* Label respiration sous le lotus */
     .orb-label {
       position: absolute;
-      bottom: -28px;
-      font-size: 12px;
-      letter-spacing: 0.12em;
+      bottom: -22px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--text-secondary);
+      color: var(--color-calm);
     }
 
     /* ─── Typographie hero ───────────────────────────────── */
@@ -444,6 +485,10 @@
       <!-- Lotus animé -->
       <div class="orb-wrapper" aria-hidden="true">
         <div class="lotus-glow"></div>
+        <svg class="progress-ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="progress-ring__track" cx="100" cy="100" r="95"/>
+          <circle class="progress-ring__fill" cx="100" cy="100" r="95"/>
+        </svg>
         <svg class="lotus-hero" viewBox="0 0 256 222" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="lp-center" x1="128" y1="222" x2="128" y2="52" gradientUnits="userSpaceOnUse">
@@ -483,7 +528,7 @@
         Respirez mieux. Un clic. Pas de distractions.
       </p>
 
-      <a href="#" class="cta-btn" id="cta-download" aria-disabled="true">
+      <a href="https://github.com/VictorGondat/respire/releases/download/v0.2.0/Respire-v0.2.0.dmg" class="cta-btn" id="cta-download">
         <!-- Icône téléchargement -->
         <svg class="cta-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M9 12L4.5 7.5M9 12L13.5 7.5M9 12V2" stroke="#080808" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -553,26 +598,6 @@
   </div>
 
   <script>
-    // Lien de téléchargement dynamique — fetch la dernière GitHub Release
-    (async function () {
-      const btn = document.getElementById('cta-download');
-      const sub = document.getElementById('cta-sub');
-      try {
-        const res = await fetch('https://api.github.com/repos/VictorGondat/respire/releases/latest');
-        if (!res.ok) return;
-        const release = await res.json();
-        const dmg = release.assets && release.assets.find(a => a.name.endsWith('.dmg'));
-        if (!dmg) return;
-        btn.href = dmg.browser_download_url;
-        btn.removeAttribute('aria-disabled');
-        if (sub) sub.textContent = 'Gratuit · Sans compte · Sans publicité · ' + release.tag_name;
-      } catch (e) {
-        // Fallback silencieux — bouton reste inactif si pas de release
-      }
-    })();
-  </script>
-
-  <script>
     // Orbe label : alterne entre "Inspirez" et "Expirez" en sync avec l'animation 10s
     (function () {
       const label = document.querySelector('.orb-label');
@@ -592,7 +617,7 @@
         // Fade in
         requestAnimationFrame(() => {
           label.style.transition = 'opacity 0.6s ease';
-          label.style.opacity = '0.55';
+          label.style.opacity = '1';
         });
 
         setTimeout(() => {
